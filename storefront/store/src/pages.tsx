@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { BRAND, CATEGORIES, EMAIL } from "./config";
+import { money, useStore } from "./store";
+import { checkoutUrl, live, type Product } from "./shopify";
+import { Grid, Photo } from "./ui";
+
+const useTitle = (t: string) => useEffect(() => { document.title = `${t} | ${BRAND}`; }, [t]);
+const price = (p: Product) => Math.min(...p.variants.map(v => v.price));
+
+export function Home() {
+  const { products } = useStore(); useTitle("Home");
+  const newest = [...products].sort((a, b) => b.created.localeCompare(a.created));
+  const row = (title: string, items: Product[]) => items.length > 0 && <section className="mt-16"><h2>{title}</h2><Grid items={items.slice(0, 4)} /></section>;
+  return <>
+    <section className="rounded-3xl bg-sea px-6 py-16 text-white md:px-14 md:py-24">
+      <h1 className="max-w-2xl !text-5xl md:!text-7xl">Small upgrades for every room and every trip.</h1>
+      <p className="my-6 max-w-lg text-lg text-white/85">Gadgets, home, kitchen, travel and more, shipped to the US and UK.</p>
+      <Link to="/shop" className="btn !bg-sun !text-ink">Shop all products</Link>
+    </section>
+    <section className="mt-16"><h2>Shop by category</h2><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {CATEGORIES.map(c => <Link key={c.slug} to={`/category/${c.slug}`} className="flex h-32 items-end rounded-xl p-4 font-display text-lg font-semibold transition hover:-translate-y-1" style={{ background: `hsl(${c.hue} 40% 86%)` }}>{c.name}</Link>)}</div></section>
+    {row("Best sellers", products.filter(p => p.tags.includes("best-seller")))}
+    {row("Trending now", products.filter(p => p.tags.includes("trending")))}
+    <aside className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-sun p-8"><p className="font-display text-2xl font-semibold">Planning a trip? See travel accessories.</p><Link className="btn" to="/category/travel-lifestyle">Shop travel</Link></aside>
+    {row("New arrivals", newest)}
+    <section className="mt-16"><h2>Customer testimonials (sample content)</h2><div className="grid gap-4 md:grid-cols-3">
+      {["Sample: a comment about ordering would appear here.", "Sample: a comment about delivery would appear here.", "Sample: a comment about a product would appear here."].map(t => <blockquote key={t} className="rounded-xl bg-white p-5">{t}</blockquote>)}</div></section>
+    <section className="mt-16"><h2>Get news by email</h2><p>Sign-up is not connected yet. See the README to add Shopify Forms or an email service.</p></section>
+  </>;
+}
+
+export function Listing({ wishlist = false }) {
+  const { slug } = useParams(), [params] = useSearchParams(), { products, wish } = useStore();
+  const [sort, setSort] = useState("new"), [max, setMax] = useState(""), [stock, setStock] = useState(false);
+  const q = (params.get("q") ?? "").toLowerCase(), cat = CATEGORIES.find(c => c.slug === slug);
+  const title = wishlist ? "Wishlist" : cat?.name ?? (q ? `Results for “${q}”` : "All products");
+  useTitle(title);
+  if (slug && !cat) return <NotFound />;
+  const items = products.filter(p => (!slug || p.categories.includes(slug)) && (!wishlist || wish.includes(p.handle))
+    && `${p.title} ${p.description} ${p.tags}`.toLowerCase().includes(q) && (!max || price(p) <= +max) && (!stock || p.variants.some(v => v.available)))
+    .sort((a, b) => sort === "low" ? price(a) - price(b) : sort === "high" ? price(b) - price(a) : b.created.localeCompare(a.created));
+  return <><h1>{title}</h1><div className="my-6 flex flex-wrap items-center gap-3">
+    <select aria-label="Sort" className="field" value={sort} onChange={e => setSort(e.target.value)}><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select>
+    <input aria-label="Maximum price" type="number" min="0" placeholder="Max price" className="field w-32" value={max} onChange={e => setMax(e.target.value)} />
+    <label className="flex gap-2"><input type="checkbox" checked={stock} onChange={e => setStock(e.target.checked)} />In stock only</label></div>
+    {items.length ? <Grid items={items} /> : <p>No products match. Clear the filters or <Link className="underline" to="/shop">browse all products</Link>.</p>}</>;
+}
+
+export function ProductPage() {
+  const { handle } = useParams(), { products } = useStore();
+  const p = products.find(x => x.handle === handle);
+  return p ? <Detail key={p.id} p={p} /> : <NotFound />;
+}
+function Detail({ p }: { p: Product }) {
+  const { products, cart, setQty, recent, setRecent } = useStore();
+  const [vid, setVid] = useState((p.variants.find(v => v.available) ?? p.variants[0]).id);
+  const [qty, setN] = useState(1), [img, setImg] = useState(0), [added, setAdded] = useState(false);
+  const v = p.variants.find(x => x.id === vid) ?? p.variants[0];
+  useTitle(p.title);
+  useEffect(() => { setRecent(r => [p.handle, ...r.filter(h => h !== p.handle)].slice(0, 5)); }, [p.handle]);
+  const others = products.filter(x => x.id !== p.id);
+  const related = others.filter(x => x.categories.some(c => p.categories.includes(c))).slice(0, 4);
+  const seen = others.filter(x => recent.includes(x.handle)).slice(0, 4);
+  const count = p.images.length || 3;
+  return <><div className="grid gap-10 md:grid-cols-2">
+    <div><Photo p={p} i={img} /><div className="mt-3 flex gap-2">{Array.from({ length: count }, (_, i) => <button key={i} aria-label={`Show photo ${i + 1}`} aria-pressed={img === i} onClick={() => setImg(i)} className="w-16 rounded-xl border-2 border-transparent aria-pressed:border-sea"><Photo p={p} i={i} /></button>)}</div></div>
+    <div><h1>{p.title}</h1><p className="my-3 text-2xl">{money(v.price, p.currency)} {v.was && v.was > v.price && <s className="text-base text-ink/50">{money(v.was, p.currency)}</s>}</p>
+      <p>{p.description}</p>
+      <fieldset className="my-5 flex flex-wrap gap-2"><legend className="mb-2 font-semibold">Options</legend>{p.variants.map(x => <button key={x.id} disabled={!x.available} aria-pressed={x.id === vid} onClick={() => { setVid(x.id); setAdded(false); }} className="field disabled:line-through disabled:opacity-40 aria-pressed:!border-sea aria-pressed:!bg-sea aria-pressed:text-white">{x.title}</button>)}</fieldset>
+      <div className="flex gap-3"><input aria-label="Quantity" type="number" min="1" max="99" value={qty} onChange={e => setN(Math.min(99, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" />
+        <button className="btn" disabled={!v.available} onClick={() => { setQty(v.id, (cart.find(l => l.id === v.id)?.qty ?? 0) + qty); setAdded(true); }}>{v.available ? "Add to cart" : "Sold out"}</button></div>
+      <p role="status" className="mt-2">{added && <>Added to cart. <Link to="/cart" className="underline">View cart</Link></>}</p>
+      {p.specs.length > 0 && <><h2 className="mt-6">Specifications</h2><ul>{p.specs.map(s => <li key={s}>{s}</li>)}</ul></>}
+      <p className="mt-6">Shipping cost and options are shown at checkout. Read the <Link to="/shipping" className="underline">shipping policy</Link> and <Link to="/returns" className="underline">returns policy</Link>.</p></div></div>
+    {related.length > 0 && <section className="mt-16"><h2>Related products</h2><Grid items={related} /></section>}
+    {seen.length > 0 && <section className="mt-16"><h2>Recently viewed</h2><Grid items={seen} /></section>}</>;
+}
+
+export function Cart() {
+  const { cart, setQty, products, country } = useStore(); useTitle("Your cart");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const lines = cart.flatMap(l => { for (const p of products) { const v = p.variants.find(x => x.id === l.id); if (v) return [{ ...l, p, v }]; } return []; });
+  const missing = cart.filter(l => !lines.some(x => x.id === l.id));
+  useEffect(() => { const reset = () => setBusy(false); addEventListener("pageshow", reset); return () => removeEventListener("pageshow", reset); }, []);
+  async function pay() {
+    setBusy(true); setError("");
+    try { location.assign(await checkoutUrl(lines, country)); }
+    catch (e) { setError(`Checkout could not start: ${(e as Error).message}. Try again.`); setBusy(false); }
+  }
+  if (!lines.length) return <><h1>Your cart is empty</h1><Link to="/shop" className="btn mt-6">Shop all products</Link></>;
+  return <div className="mx-auto max-w-2xl"><h1>Your cart</h1>
+    {missing.length > 0 && <p role="alert">{missing.length} saved item(s) are no longer available. <button className="underline" onClick={() => missing.forEach(l => setQty(l.id, 0))}>Remove</button></p>}
+    {lines.map(({ id, qty, p, v }) => <div key={id} className="flex items-center gap-4 border-b border-ink/10 py-4"><div className="w-20"><Photo p={p} /></div>
+      <div className="mr-auto"><Link to={`/products/${p.handle}`} className="font-medium">{p.title}</Link><p className="text-sm">{v.title}, {money(v.price, p.currency)}</p>{!v.available && <p className="text-sm text-red-700">Sold out. Remove to continue.</p>}
+        <button className="text-sm underline" onClick={() => setQty(id, 0)}>Remove</button></div>
+      <input aria-label={`Quantity of ${p.title}`} type="number" min="1" max="99" value={qty} onChange={e => setQty(id, Math.min(99, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" /></div>)}
+    <p className="mt-6 flex justify-between text-xl font-semibold"><span>Subtotal</span><span>{money(lines.reduce((n, l) => n + l.v.price * l.qty, 0), lines[0].p.currency)}</span></p>
+    <p className="my-3">Shipping and any taxes are calculated at Shopify checkout.</p>
+    <button className="btn w-full" disabled={!live || busy || lines.some(l => !l.v.available)} onClick={pay}>{busy ? "Opening checkout…" : "Check out"}</button>
+    {!live && <p className="mt-2">Connect Shopify to turn on checkout.</p>}<p role="alert" className="mt-2 text-red-700">{error}</p></div>;
+}
+
+const INFO: Record<string, [string, string[]]> = {
+  about: ["About us", ["We are an online store operated from Malaysia, serving shoppers in the US and UK. Many products ship from suppliers in China.", "[Add your story and registered business details.]"]],
+  contact: ["Contact us", [`Email ${EMAIL} with your order number.`, "[Add business address and reply time.]"]],
+  shipping: ["Shipping policy", ["Draft. Orders ship from suppliers, mainly in China. Items may arrive in separate parcels.", "[Add processing time, delivery estimates for US and UK, charges, and who pays import duties and taxes.]"]],
+  returns: ["Returns and refunds", ["Draft. [Add return window, condition requirements, return address, who pays return postage and refund timing.]", "Your statutory consumer rights are not affected. UK online shoppers generally have 14 days to cancel after delivery."]],
+  privacy: ["Privacy policy", ["Draft. This site saves your cart, wishlist, country and recently viewed items in your browser. Shopify processes checkout and payment data.", "[Add controller details, data collected, processors, retention and your UK GDPR and US state rights wording.]"]],
+  terms: ["Terms and conditions", ["Draft. [Add seller identity, ordering, pricing, delivery, liability and governing law terms. Have them reviewed.]"]],
+};
+export function Info({ page }: { page: string }) {
+  const [title, text] = INFO[page]; useTitle(title);
+  return <div className="max-w-2xl space-y-4"><h1>{title}</h1>{text.map(t => <p key={t}>{t}</p>)}</div>;
+}
+export const NotFound = () => <><h1>Page not found</h1><Link to="/shop" className="btn mt-6">Browse products</Link></>;
+export const INFO_PAGES = Object.keys(INFO);
