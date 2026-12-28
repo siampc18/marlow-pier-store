@@ -17,7 +17,7 @@ export function Card({ p }: { p: Product }) {
     <Link to={`/products/${p.handle}`}><div className="transition group-hover:opacity-85"><Photo p={p} /></div>
       <h3 className="mt-3 font-medium">{p.title}</h3>
       <p>{money(v.price, p.currency)} {v.was && v.was > v.price && <s className="text-ink/50">{money(v.was, p.currency)}</s>}</p>
-      <p className="text-sm text-ink/60">{p.variants.some(x => x.available) ? "In stock" : "Sold out"}{!live && ", sample item"}</p></Link>
+      <p className="text-sm text-ink/60">{p.variants.some(x => x.available) ? `${v.quantityAvailable} available · ${v.title}` : "Sold out"}{!live && ", sample item"}</p></Link>
     <button aria-label={`Save ${p.title}`} aria-pressed={saved} className="absolute right-2 top-2 rounded-full bg-white p-2"
       onClick={() => setWish(w => saved ? w.filter(h => h !== p.handle) : [...w, p.handle])}><Heart size={18} className={saved ? "fill-sea text-sea" : ""} /></button>
   </article>;

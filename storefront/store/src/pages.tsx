@@ -14,7 +14,7 @@ export function Home() {
   const row = (title: string, items: Product[]) => <section className="mt-16"><h2>{title}</h2><Grid items={items.slice(0, 4)} count={4} /></section>;
   return <>
     <section className="rounded-3xl bg-sea px-6 py-16 text-white md:px-14 md:py-24">
-      <h1 className="max-w-2xl !text-5xl md:!text-7xl">Small upgrades for every room and every trip.</h1>
+      <h1 className="max-w-2xl !text-5xl md:!text-7xl">Elevate your everyday living.</h1>
       <p className="my-6 max-w-lg text-lg text-white/85">Gadgets, home, kitchen, travel and more, shipped to the US and UK.</p>
       <Link to="/shop" className="btn !bg-sun !text-ink">Shop all products</Link>
     </section>
@@ -55,8 +55,10 @@ export function ProductPage() {
 function Detail({ p }: { p: Product }) {
   const { products, cart, setQty, recent, setRecent } = useStore();
   const [vid, setVid] = useState((p.variants.find(v => v.available) ?? p.variants[0]).id);
-  const [qty, setN] = useState(1), [img, setImg] = useState(0), [added, setAdded] = useState(false);
+  const [qty, setN] = useState(1), [img, setImg] = useState(0), [added, setAdded] = useState(false), [qtyError, setQtyError] = useState("");
   const v = p.variants.find(x => x.id === vid) ?? p.variants[0];
+  const inCart = cart.find(l => l.id === v.id)?.qty ?? 0;
+  const remaining = Math.max(0, v.quantityAvailable - inCart);
   useTitle(p.title);
   useEffect(() => { setRecent(r => [p.handle, ...r.filter(h => h !== p.handle)].slice(0, 5)); }, [p.handle]);
   const others = products.filter(x => x.id !== p.id);
@@ -67,9 +69,14 @@ function Detail({ p }: { p: Product }) {
     <div><Photo p={p} i={img} /><div className="mt-3 flex gap-2">{Array.from({ length: count }, (_, i) => <button key={i} aria-label={`Show photo ${i + 1}`} aria-pressed={img === i} onClick={() => setImg(i)} className="w-16 rounded-xl border-2 border-transparent aria-pressed:border-sea"><Photo p={p} i={i} /></button>)}</div></div>
     <div><h1>{p.title}</h1><p className="my-3 text-2xl">{money(v.price, p.currency)} {v.was && v.was > v.price && <s className="text-base text-ink/50">{money(v.was, p.currency)}</s>}</p>
       <p>{p.description}</p>
-      <fieldset className="my-5 flex flex-wrap gap-2"><legend className="mb-2 font-semibold">Options</legend>{p.variants.map(x => <button key={x.id} disabled={!x.available} aria-pressed={x.id === vid} onClick={() => { setVid(x.id); setAdded(false); }} className="field disabled:line-through disabled:opacity-40 aria-pressed:!border-sea aria-pressed:!bg-sea aria-pressed:text-white">{x.title}</button>)}</fieldset>
-      <div className="flex gap-3"><input aria-label="Quantity" type="number" min="1" max="99" value={qty} onChange={e => setN(Math.min(99, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" />
-        <button className="btn" disabled={!v.available} onClick={() => { setQty(v.id, (cart.find(l => l.id === v.id)?.qty ?? 0) + qty); setAdded(true); }}>{v.available ? "Add to cart" : "Sold out"}</button></div>
+      <fieldset className="my-5 flex flex-wrap gap-2"><legend className="mb-2 font-semibold">Options</legend>{p.variants.map(x => <button key={x.id} disabled={!x.available || x.quantityAvailable < 1} aria-pressed={x.id === vid} onClick={() => { setVid(x.id); setN(1); setAdded(false); setQtyError(""); }} className="field disabled:line-through disabled:opacity-40 aria-pressed:!border-sea aria-pressed:!bg-sea aria-pressed:text-white">{x.title}</button>)}</fieldset>
+      <div className="flex flex-wrap items-center gap-3"><input aria-label="Quantity" type="number" min="1" max={remaining} value={qty} disabled={remaining < 1} onChange={e => setN(Math.min(remaining, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" />
+        <span className="text-sm text-ink/60">{remaining} available</span>
+        <button className="btn" disabled={!v.available || remaining < 1} onClick={() => {
+          if (qty > remaining) { setQtyError(`Only ${remaining} more available.`); return; }
+          setQty(v.id, inCart + qty); setAdded(true); setQtyError("");
+        }}>{!v.available || v.quantityAvailable < 1 ? "Sold out" : remaining < 1 ? "Maximum in cart" : "Add to cart"}</button></div>
+      {qtyError && <p role="alert" className="mt-2 text-red-700">{qtyError}</p>}
       <p role="status" className="mt-2">{added && <>Added to cart. <Link to="/cart" className="underline">View cart</Link></>}</p>
       {p.specs.length > 0 && <><h2 className="mt-6">Specifications</h2><ul>{p.specs.map(s => <li key={s}>{s}</li>)}</ul></>}
       <p className="mt-6">Shipping cost and options are shown at checkout. Read the <Link to="/shipping" className="underline">shipping policy</Link> and <Link to="/returns" className="underline">returns policy</Link>.</p></div></div>
@@ -92,12 +99,12 @@ export function Cart() {
   return <div className="mx-auto max-w-2xl"><h1>Your cart</h1>
     {missing.length > 0 && <p role="alert">{missing.length} saved item(s) are no longer available. <button className="underline" onClick={() => missing.forEach(l => setQty(l.id, 0))}>Remove</button></p>}
     {lines.map(({ id, qty, p, v }) => <div key={id} className="flex items-center gap-4 border-b border-ink/10 py-4"><div className="w-20"><Photo p={p} /></div>
-      <div className="mr-auto"><Link to={`/products/${p.handle}`} className="font-medium">{p.title}</Link><p className="text-sm">{v.title}, {money(v.price, p.currency)}</p>{!v.available && <p className="text-sm text-red-700">Sold out. Remove to continue.</p>}
+      <div className="mr-auto"><Link to={`/products/${p.handle}`} className="font-medium">{p.title}</Link><p className="text-sm">{v.title}, {money(v.price, p.currency)}</p>{!v.available || qty > v.quantityAvailable ? <p className="text-sm text-red-700">Only {v.quantityAvailable} available. Adjust the quantity or remove this item.</p> : null}
         <button className="text-sm underline" onClick={() => setQty(id, 0)}>Remove</button></div>
-      <input aria-label={`Quantity of ${p.title}`} type="number" min="1" max="99" value={qty} onChange={e => setQty(id, Math.min(99, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" /></div>)}
+      <div className="flex flex-col items-end gap-1"><input aria-label={`Quantity of ${p.title}`} type="number" min="1" max={v.quantityAvailable} value={qty} disabled={v.quantityAvailable < 1} onChange={e => setQty(id, Math.min(v.quantityAvailable, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" /><span className="text-xs text-ink/60">{v.quantityAvailable} available</span></div></div>)}
     <p className="mt-6 flex justify-between text-xl font-semibold"><span>Subtotal</span><span>{money(lines.reduce((n, l) => n + l.v.price * l.qty, 0), lines[0].p.currency)}</span></p>
     <p className="my-3">Shipping and any taxes are calculated at Shopify checkout.</p>
-    <button className="btn w-full" disabled={!live || busy || lines.some(l => !l.v.available)} onClick={pay}>{busy ? "Opening checkout…" : "Check out"}</button>
+    <button className="btn w-full" disabled={!live || busy || lines.some(l => !l.v.available || l.qty > l.v.quantityAvailable)} onClick={pay}>{busy ? "Opening checkout…" : "Check out"}</button>
     {!live && <p className="mt-2">Connect Shopify to turn on checkout.</p>}<p role="alert" className="mt-2 text-red-700">{error}</p></div>;
 }
 
