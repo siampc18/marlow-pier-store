@@ -1,5 +1,6 @@
 export const BRAND = "Marlow & Pier";
-export const EMAIL = "support@example.com"; // replace
+export const EMAIL = "raiyansiamn18x@gmail.com";
+export const WHATSAPP = "+601115857996";
 // Add, remove or reorder here. Each slug must equal a Shopify collection handle.
 export const CATEGORIES = [
   { slug: "electronics-gadgets", name: "Electronics & Gadgets", hue: 215 },

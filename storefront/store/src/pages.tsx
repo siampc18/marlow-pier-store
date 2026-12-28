@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { BRAND, CATEGORIES, EMAIL } from "./config";
+import { BRAND, CATEGORIES, EMAIL, WHATSAPP } from "./config";
 import { money, useStore } from "./store";
 import { checkoutUrl, live, type Product } from "./shopify";
 import { Grid, Photo } from "./ui";
@@ -102,8 +102,8 @@ export function Cart() {
 }
 
 const INFO: Record<string, [string, string[]]> = {
-  about: ["About us", ["We are an online store operated from Malaysia, serving shoppers in the US and UK. Many products ship from suppliers in China.", "[Add your story and registered business details.]"]],
-  contact: ["Contact us", [`Email ${EMAIL} with your order number.`, "[Add business address and reply time.]"]],
+  about: ["What We Do", ["Marlow & Pier is a Malaysia-based online store serving customers in the US, UK, and beyond. We offer a curated range of lifestyle products, everyday essentials, and unique finds through our network of global suppliers.", "Marlow & Pier was founded with a simple vision: to make online shopping convenient, accessible, and enjoyable. We're committed to bringing customers a diverse selection of products, great value, and a smooth shopping experience."]],
+  contact: ["Contact us", [`Email us at ${EMAIL}.`, `WhatsApp us at ${WHATSAPP}.`]],
   shipping: ["Shipping policy", ["Draft. Orders ship from suppliers, mainly in China. Items may arrive in separate parcels.", "[Add processing time, delivery estimates for US and UK, charges, and who pays import duties and taxes.]"]],
   returns: ["Returns and refunds", ["Draft. [Add return window, condition requirements, return address, who pays return postage and refund timing.]", "Your statutory consumer rights are not affected. UK online shoppers generally have 14 days to cancel after delivery."]],
   privacy: ["Privacy policy", ["Draft. This site saves your cart, wishlist, country and recently viewed items in your browser. Shopify processes checkout and payment data.", "[Add controller details, data collected, processors, retention and your UK GDPR and US state rights wording.]"]],
@@ -111,7 +111,14 @@ const INFO: Record<string, [string, string[]]> = {
 };
 export function Info({ page }: { page: string }) {
   const [title, text] = INFO[page]; useTitle(title);
-  return <div className="max-w-2xl space-y-4"><h1>{title}</h1>{text.map(t => <p key={t}>{t}</p>)}</div>;
+  return <div className="max-w-2xl space-y-4"><h1>{title}</h1>{page === "contact" ? <>
+    <p>Email us at <a className="underline underline-offset-4" href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+    <p>WhatsApp us at <a className="underline underline-offset-4" href={`https://wa.me/${WHATSAPP.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{WHATSAPP}</a>.</p>
+  </> : page === "about" ? <>
+    <p>{text[0]}</p>
+    <h2 className="inline-block rounded-lg bg-sun px-3 py-1 !font-extrabold">Our Story</h2>
+    <p>{text[1]}</p>
+  </> : text.map(t => <p key={t}>{t}</p>)}</div>;
 }
 export const NotFound = () => <><h1>Page not found</h1><Link to="/shop" className="btn mt-6">Browse products</Link></>;
 export const INFO_PAGES = Object.keys(INFO);

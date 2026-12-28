@@ -52,6 +52,6 @@ export function Header() {
   </header>;
 }
 export const Footer = () => <footer className="mt-20 bg-ink text-white"><div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-6 p-8">
-  <div><p className="font-display text-xl">{BRAND}</p><p className="text-white/70">Operated from Malaysia. [Registered business name and number]</p></div>
+  <div><p className="font-display text-xl">{BRAND}</p><p className="text-white/70">Operated from Malaysia — connected to the world.</p></div>
   <nav aria-label="Information" className="flex flex-wrap gap-4">{["about", "contact", "shipping", "returns", "privacy", "terms"].map(s => <Link key={s} to={`/${s}`} className="capitalize underline-offset-4 hover:underline">{s}</Link>)}</nav>
 </div></footer>;
