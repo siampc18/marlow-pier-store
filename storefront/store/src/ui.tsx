@@ -1,7 +1,7 @@
 import { Heart, Menu, Search, ShoppingBag, X, Package } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BRAND, CATEGORIES } from "./config";
+import { BRAND, CATEGORIES, SHIPPING_ESTIMATES } from "./config";
 import { money, useStore } from "./store";
 import { live, type Country, type Product } from "./shopify";
 
@@ -31,6 +31,13 @@ export const Grid = ({ items, count = 8 }: { items: Product[]; count?: number })
   {items.length ? items.map(p => <Card key={p.id} p={p} />) : Array.from({ length: count }, (_, i) => <Skeleton key={i} />)}
 </div>;
 
+export function ShippingEstimate({ country }: { country: Country }) {
+  const estimate = SHIPPING_ESTIMATES[country as keyof typeof SHIPPING_ESTIMATES];
+  return estimate
+    ? <><p className="my-3 flex justify-between gap-4"><span>{estimate.name} · {estimate.delivery}</span><span>{money(estimate.amount, estimate.currency)}</span></p><p className="my-3 text-sm text-ink/60">Taxes are calculated at Shopify checkout.</p></>
+    : <p className="my-3">Shipping and any taxes are calculated at Shopify checkout.</p>;
+}
+
 export function Header() {
   const { cart, country, setCountry } = useStore();
   const [open, setOpen] = useState(false), go = useNavigate();
@@ -42,7 +49,7 @@ export function Header() {
       <Link to="/" className="mr-auto font-display text-xl font-bold">{BRAND}</Link>
       <form role="search" className="order-last flex w-full gap-2 md:order-none md:w-72" onSubmit={e => { e.preventDefault(); go(`/shop?q=${encodeURIComponent(String(new FormData(e.currentTarget).get("q")))}`); setOpen(false); }}>
         <input name="q" type="search" aria-label="Search products" placeholder="Search products" className="field min-w-0 flex-1" /><button aria-label="Search"><Search /></button></form>
-      <select aria-label="Shipping country" className="field" value={country} onChange={e => setCountry(e.target.value as Country)}><option value="US">US $</option><option value="GB">UK £</option></select>
+      <select aria-label="Shipping country" className="field" value={country} onChange={e => setCountry(e.target.value as Country)}><option value="MY">Malaysia RM</option><option value="US">US $</option><option value="GB">UK £</option></select>
       <Link to="/wishlist" aria-label="Wishlist"><Heart /></Link>
       <Link to="/cart" aria-label={`Cart, ${count} items`} className="relative"><ShoppingBag />{count > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-sun px-1.5 text-xs font-semibold">{count}</span>}</Link>
     </div>

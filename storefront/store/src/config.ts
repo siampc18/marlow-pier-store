@@ -1,6 +1,9 @@
 export const BRAND = "Marlow & Pier";
 export const EMAIL = "raiyansiamn18x@gmail.com";
 export const WHATSAPP = "+601115857996";
+export const SHIPPING_ESTIMATES = {
+  MY: { name: "Malaysia Standard", delivery: "3–5 business days", amount: 15, currency: "MYR" },
+} as const;
 // Add, remove or reorder here. Each slug must equal a Shopify collection handle.
 export const CATEGORIES = [
   { slug: "electronics-gadgets", name: "Electronics & Gadgets", hue: 215 },

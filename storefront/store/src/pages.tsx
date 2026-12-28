@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BRAND, CATEGORIES, EMAIL, WHATSAPP } from "./config";
 import { money, useStore } from "./store";
 import { checkoutUrl, live, type Product } from "./shopify";
-import { Grid, Photo } from "./ui";
+import { Grid, Photo, ShippingEstimate } from "./ui";
 
 const useTitle = (t: string) => useEffect(() => { document.title = `${t} | ${BRAND}`; }, [t]);
 const price = (p: Product) => Math.min(...p.variants.map(v => v.price));
@@ -53,7 +53,7 @@ export function ProductPage() {
   return p ? <Detail key={p.id} p={p} /> : <NotFound />;
 }
 function Detail({ p }: { p: Product }) {
-  const { products, cart, setQty, recent, setRecent } = useStore();
+  const { products, cart, setQty, recent, setRecent, country } = useStore();
   const [vid, setVid] = useState((p.variants.find(v => v.available) ?? p.variants[0]).id);
   const [qty, setN] = useState(1), [img, setImg] = useState(0), [added, setAdded] = useState(false), [qtyError, setQtyError] = useState("");
   const v = p.variants.find(x => x.id === vid) ?? p.variants[0];
@@ -79,6 +79,7 @@ function Detail({ p }: { p: Product }) {
       {qtyError && <p role="alert" className="mt-2 text-red-700">{qtyError}</p>}
       <p role="status" className="mt-2">{added && <>Added to cart. <Link to="/cart" className="underline">View cart</Link></>}</p>
       {p.specs.length > 0 && <><h2 className="mt-6">Specifications</h2><ul>{p.specs.map(s => <li key={s}>{s}</li>)}</ul></>}
+      <ShippingEstimate country={country} />
       <p className="mt-6">Shipping cost and options are shown at checkout. Read the <Link to="/shipping" className="underline">shipping policy</Link> and <Link to="/returns" className="underline">returns policy</Link>.</p></div></div>
     {related.length > 0 && <section className="mt-16"><h2>Related products</h2><Grid items={related} /></section>}
     {seen.length > 0 && <section className="mt-16"><h2>Recently viewed</h2><Grid items={seen} /></section>}</>;
@@ -103,7 +104,7 @@ export function Cart() {
         <button className="text-sm underline" onClick={() => setQty(id, 0)}>Remove</button></div>
       <div className="flex flex-col items-end gap-1"><input aria-label={`Quantity of ${p.title}`} type="number" min="1" max={v.quantityAvailable} value={qty} disabled={v.quantityAvailable < 1} onChange={e => setQty(id, Math.min(v.quantityAvailable, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" /><span className="text-xs text-ink/60">{v.quantityAvailable} available</span></div></div>)}
     <p className="mt-6 flex justify-between text-xl font-semibold"><span>Subtotal</span><span>{money(lines.reduce((n, l) => n + l.v.price * l.qty, 0), lines[0].p.currency)}</span></p>
-    <p className="my-3">Shipping and any taxes are calculated at Shopify checkout.</p>
+    <ShippingEstimate country={country} />
     <button className="btn w-full" disabled={!live || busy || lines.some(l => !l.v.available || l.qty > l.v.quantityAvailable)} onClick={pay}>{busy ? "Opening checkout…" : "Check out"}</button>
     {!live && <p className="mt-2">Connect Shopify to turn on checkout.</p>}<p role="alert" className="mt-2 text-red-700">{error}</p></div>;
 }

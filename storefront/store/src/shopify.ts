@@ -1,8 +1,8 @@
 export type Variant = { id: string; title: string; price: number; was?: number; available: boolean; quantityAvailable: number };
 export type Product = { id: string; handle: string; title: string; description: string; specs: string[]; images: string[];
   variants: Variant[]; categories: string[]; tags: string[]; created: string; currency: string; hue: number };
-export type Country = "US" | "GB";
-const domain = import.meta.env.VITE_SHOPIFY_DOMAIN as string | undefined;
+export type Country = "MY" | "US" | "GB";
+const domain = (import.meta.env.VITE_SHOPIFY_DOMAIN as string | undefined)?.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 const token = import.meta.env.VITE_SHOPIFY_PUBLIC_TOKEN as string | undefined; // PUBLIC token only
 export const live = Boolean(domain && token);
 

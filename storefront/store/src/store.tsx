@@ -7,7 +7,7 @@ function useSaved<T>(key: string, initial: T) {
   return [v, set] as const;
 }
 function useStoreValue() {
-  const [country, setCountry] = useSaved<Country>("country", "US");
+  const [country, setCountry] = useSaved<Country>("country-v2", "MY");
   const [cart, setCart] = useSaved<{ id: string; qty: number }[]>("cart", []);
   const [wish, setWish] = useSaved<string[]>("wish", []);
   const [recent, setRecent] = useSaved<string[]>("recent", []);
@@ -25,4 +25,4 @@ function useStoreValue() {
 const Ctx = createContext<ReturnType<typeof useStoreValue>>(null!);
 export const useStore = () => useContext(Ctx);
 export const StoreProvider = ({ children }: { children: ReactNode }) => <Ctx.Provider value={useStoreValue()}>{children}</Ctx.Provider>;
-export const money = (n: number, currency: string) => new Intl.NumberFormat(currency === "GBP" ? "en-GB" : "en-US", { style: "currency", currency }).format(n);
+export const money = (n: number, currency: string) => new Intl.NumberFormat(currency === "GBP" ? "en-GB" : currency === "MYR" ? "en-MY" : "en-US", { style: "currency", currency }).format(n);
