@@ -11,7 +11,7 @@ const price = (p: Product) => Math.min(...p.variants.map(v => v.price));
 export function Home() {
   const { products } = useStore(); useTitle("Home");
   const newest = [...products].sort((a, b) => b.created.localeCompare(a.created));
-  const row = (title: string, items: Product[]) => items.length > 0 && <section className="mt-16"><h2>{title}</h2><Grid items={items.slice(0, 4)} /></section>;
+  const row = (title: string, items: Product[]) => <section className="mt-16"><h2>{title}</h2><Grid items={items.slice(0, 4)} count={4} /></section>;
   return <>
     <section className="rounded-3xl bg-sea px-6 py-16 text-white md:px-14 md:py-24">
       <h1 className="max-w-2xl !text-5xl md:!text-7xl">Small upgrades for every room and every trip.</h1>
@@ -44,7 +44,7 @@ export function Listing({ wishlist = false }) {
     <select aria-label="Sort" className="field" value={sort} onChange={e => setSort(e.target.value)}><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select>
     <input aria-label="Maximum price" type="number" min="0" placeholder="Max price" className="field w-32" value={max} onChange={e => setMax(e.target.value)} />
     <label className="flex gap-2"><input type="checkbox" checked={stock} onChange={e => setStock(e.target.checked)} />In stock only</label></div>
-    {items.length ? <Grid items={items} /> : <p>No products match. Clear the filters or <Link className="underline" to="/shop">browse all products</Link>.</p>}</>;
+    {items.length ? <Grid items={items} /> : <Grid items={[]} />}</>;
 }
 
 export function ProductPage() {
