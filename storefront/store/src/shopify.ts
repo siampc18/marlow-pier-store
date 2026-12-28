@@ -1,4 +1,3 @@
-import { CATEGORIES } from "./config";
 export type Variant = { id: string; title: string; price: number; was?: number; available: boolean };
 export type Product = { id: string; handle: string; title: string; description: string; specs: string[]; images: string[];
   variants: Variant[]; categories: string[]; tags: string[]; created: string; currency: string; hue: number };
@@ -24,18 +23,8 @@ const QUERY = `query($after:String,$country:CountryCode) @inContext(country:$cou
   images(first:8){nodes{url}} collections(first:10){nodes{handle}}
   variants(first:100){nodes{id title availableForSale price{amount currencyCode} compareAtPrice{amount}}}}}}`;
 
-const samples = (c: Country): Product[] => CATEGORIES.flatMap((cat, i) => cat.items.map((title, j) => {
-  const price = 12 + i * 3 + j * 7;
-  return { id: `${i}-${j}`, handle: title.toLowerCase().replace(/ /g, "-"), title,
-    description: "Sample listing. Replace with your supplier-verified description in Shopify.",
-    specs: ["Material: to be confirmed", "Dimensions: to be confirmed"], images: [], categories: [cat.slug],
-    tags: [j ? "trending" : "best-seller"], created: `2026-${String(i + 1).padStart(2, "0")}-0${j + 1}`,
-    currency: c === "US" ? "USD" : "GBP", hue: cat.hue,
-    variants: ["Sand", "Charcoal"].map((t, k) => ({ id: `s-${i}-${j}-${k}`, title: t, price, available: !(j && k) })) };
-}));
-
 export async function loadProducts(country: Country): Promise<Product[]> {
-  if (!live) return samples(country);
+  if (!live) return [];
   const out: Product[] = [];
   let after: string | null = null;
   do {
