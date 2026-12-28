@@ -22,14 +22,21 @@ export function Card({ p }: { p: Product }) {
       onClick={() => setWish(w => saved ? w.filter(h => h !== p.handle) : [...w, p.handle])}><Heart size={18} className={saved ? "fill-sea text-sea" : ""} /></button>
   </article>;
 }
-export const Grid = ({ items }: { items: Product[] }) => <div className="grid grid-cols-2 gap-5 md:grid-cols-4">{items.map(p => <Card key={p.id} p={p} />)}</div>;
+export const Skeleton = () => <div aria-hidden="true">
+  <div className="aspect-square w-full rounded-xl bg-ink/10" />
+  <div className="mt-3 h-4 w-2/3 rounded bg-ink/10" />
+  <div className="mt-2 h-4 w-1/3 rounded bg-ink/10" />
+</div>;
+export const Grid = ({ items, count = 8 }: { items: Product[]; count?: number }) => <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
+  {items.length ? items.map(p => <Card key={p.id} p={p} />) : Array.from({ length: count }, (_, i) => <Skeleton key={i} />)}
+</div>;
 
 export function Header() {
   const { cart, country, setCountry } = useStore();
   const [open, setOpen] = useState(false), go = useNavigate();
   const count = cart.reduce((n, l) => n + l.qty, 0);
   return <header className="sticky top-0 z-10 border-b border-ink/10 bg-white">
-    {!live && <p className="bg-sun px-4 py-1 text-center text-sm">Preview with sample products. Checkout is off until Shopify is connected.</p>}
+    {!live && <p className="bg-sun px-4 py-1 text-center text-sm">Layout preview. Products and checkout are added once Shopify is connected.</p>}
     <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 p-4">
       <button className="lg:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
       <Link to="/" className="mr-auto font-display text-xl font-bold">{BRAND}</Link>
