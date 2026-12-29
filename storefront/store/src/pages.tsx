@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BRAND, CATEGORIES, EMAIL, WHATSAPP } from "./config";
 import { money, useStore } from "./store";
-import { createShippingQuote, live, loadCollection, selectShippingOptions, type CartQuote, type Product, type ShippingAddress } from "./shopify";
+import { createCheckoutCart, live, loadCollection, type Product } from "./shopify";
 import { Grid, Photo, ShippingEstimate } from "./ui";
 
 const useTitle = (t: string) => useEffect(() => { document.title = `${t} | ${BRAND}`; }, [t]);
@@ -101,7 +101,7 @@ function Detail({ p }: { p: Product }) {
         }}>{v.quantityAvailable < 1 ? "Sold out" : !v.available ? "Unavailable in this country" : remaining < 1 ? "Maximum in cart" : "Add to cart"}</button></div>
       {v.quantityAvailable > 0 && <p className="mt-2 text-sm text-ink/60">Shopify reports {v.quantityAvailable} units in inventory. Destination availability is confirmed when Shopify builds your cart.</p>}
       {qtyError && <p role="alert" className="mt-2 text-red-700">{qtyError}</p>}
-      <p role="status" className="mt-2">{added && <>Added to cart. <Link to="/cart" className="underline">View cart</Link></>}</p>
+      <p role="status" className="mt-3">{added && <><span className="block text-sm text-ink/70">Added to cart.</span><Link to="/cart" className="btn mt-2 inline-flex min-h-11 items-center justify-center">Continue to purchase</Link></>}</p>
       {p.specs.length > 0 && <><h2 className="mt-6">Specifications</h2><ul>{p.specs.map(s => <li key={s}>{s}</li>)}</ul></>}
       <ShippingEstimate country={country} />
       <p className="mt-6">Shipping cost and options are shown at checkout. Read the <Link to="/shipping" className="underline">shipping policy</Link> and <Link to="/returns" className="underline">returns policy</Link>.</p></div></div>
@@ -112,71 +112,28 @@ function Detail({ p }: { p: Product }) {
 export function Cart() {
   const { cart, setQty, products, country } = useStore(); useTitle("Your cart");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const [address, setAddress] = useState<ShippingAddress>({ address1: "", city: "", provinceCode: "", zip: "" });
-  const [quote, setQuote] = useState<(CartQuote & { key: string }) | null>(null);
-  const [rateBusy, setRateBusy] = useState(false), [rateError, setRateError] = useState("");
   const lines = cart.flatMap(l => { for (const p of products) { const v = p.variants.find(x => x.id === l.id); if (v) return [{ ...l, p, v }]; } return []; });
-  const quoteKey = JSON.stringify([country, address, lines.map(l => [l.id, l.qty])]);
-  const activeQuote = quote?.key === quoteKey ? quote : null;
-  const ratesComplete = Boolean(activeQuote?.groups.length && activeQuote.groups.every(group => group.selectedDeliveryOption?.deliveryMethodType === "SHIPPING"));
   const missing = cart.filter(l => !lines.some(x => x.id === l.id));
   useEffect(() => { const reset = () => setBusy(false); addEventListener("pageshow", reset); return () => removeEventListener("pageshow", reset); }, []);
   async function pay() {
     setBusy(true); setError("");
-    try { if (!activeQuote) throw new Error("Calculate shipping for your current destination first."); location.assign(activeQuote.checkoutUrl); }
+    try {
+      if (missing.length) throw new Error("Remove saved items that are no longer available before checkout.");
+      const checkoutUrl = await createCheckoutCart(lines.map(({ id, qty }) => ({ id, qty })), country);
+      location.assign(checkoutUrl);
+    }
     catch (e) { setError(`Checkout could not start: ${(e as Error).message}. Try again.`); setBusy(false); }
-  }
-  async function calculateShipping(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setRateBusy(true); setRateError(""); setQuote(null);
-    try { const result = await createShippingQuote(lines.map(({ id, qty }) => ({ id, qty })), country, address); setQuote({ ...result, key: quoteKey }); }
-    catch (e) { setRateError((e as Error).message); }
-    finally { setRateBusy(false); }
-  }
-  async function chooseRate(groupId: string, handle: string) {
-    if (!activeQuote) return;
-    setRateBusy(true); setRateError("");
-    const selections = activeQuote.groups.flatMap(group => {
-      const optionHandle = group.id === groupId ? handle : group.selectedDeliveryOption?.handle;
-      return optionHandle ? [{ deliveryGroupId: group.id, deliveryOptionHandle: optionHandle }] : [];
-    });
-    try { const updated = await selectShippingOptions(activeQuote.cartId, selections); setQuote({ ...activeQuote, ...updated }); }
-    catch (e) { setRateError((e as Error).message); }
-    finally { setRateBusy(false); }
   }
   if (!lines.length) return <><h1>Your cart is empty</h1><Link to="/shop" className="btn mt-6">Shop all products</Link></>;
   return <div className="mx-auto max-w-2xl"><h1>Your cart</h1>
     {missing.length > 0 && <p role="alert">{missing.length} saved item(s) are no longer available. <button className="underline" onClick={() => missing.forEach(l => setQty(l.id, 0))}>Remove</button></p>}
-    {lines.map(({ id, qty, p, v }) => { const shopifyLine = activeQuote?.lines.find(line => line.merchandiseId === id); return <div key={id} className="flex items-center gap-4 border-b border-ink/10 py-4"><div className="w-20"><Photo p={p} /></div>
-      <div className="mr-auto"><Link to={`/products/${p.handle}`} className="font-medium">{p.title}</Link><p className="text-sm">{v.title}, {shopifyLine ? money(+shopifyLine.amount.amount, shopifyLine.amount.currencyCode) : money(v.price, p.currency)}</p>{!v.available || qty > v.quantityAvailable ? <p className="text-sm text-red-700">{!v.available ? "Shopify has not marked this variant available for the selected destination." : `Only ${v.quantityAvailable} available for this destination.`} Adjust the quantity or remove this item.</p> : null}
+    {lines.map(({ id, qty, p, v }) => <div key={id} className="flex items-center gap-4 border-b border-ink/10 py-4"><div className="w-20"><Photo p={p} /></div>
+      <div className="mr-auto"><Link to={`/products/${p.handle}`} className="font-medium">{p.title}</Link><p className="text-sm">{v.title}, {money(v.price, p.currency)}</p>{!v.available || qty > v.quantityAvailable ? <p className="text-sm text-red-700">{!v.available ? "Shopify has not marked this variant available for the selected destination." : `Only ${v.quantityAvailable} available for this destination.`} Adjust the quantity or remove this item.</p> : null}
         <button className="text-sm underline" onClick={() => setQty(id, 0)}>Remove</button></div>
-      <div className="flex flex-col items-end gap-1"><input aria-label={`Quantity of ${p.title}`} type="number" min="1" max={v.quantityAvailable} value={qty} disabled={v.quantityAvailable < 1} onChange={e => setQty(id, Math.min(v.quantityAvailable, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" /><span className="text-xs text-ink/60">{v.quantityAvailable} Shopify units</span></div></div>; })}
-    <form onSubmit={calculateShipping} className="mt-8 space-y-4 rounded-2xl border border-ink/10 bg-white p-5 sm:p-6">
-      <div><h2>Shipping destination</h2><p className="mt-1 text-sm text-ink/65">Country: {country === "MY" ? "Malaysia" : country === "US" ? "United States" : "United Kingdom"}. Change it in the country selector above.</p></div>
-      <label className="block text-sm">Address<input required autoComplete="address-line1" className="field mt-1 w-full" value={address.address1} onChange={e => setAddress(a => ({ ...a, address1: e.target.value }))} /></label>
-      <label className="block text-sm">Apartment, suite, etc. (optional)<input autoComplete="address-line2" className="field mt-1 w-full" value={address.address2 ?? ""} onChange={e => setAddress(a => ({ ...a, address2: e.target.value }))} /></label>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <label className="block text-sm">City<input required autoComplete="address-level2" className="field mt-1 w-full" value={address.city} onChange={e => setAddress(a => ({ ...a, city: e.target.value }))} /></label>
-        <label className="block text-sm">State / province<input required autoComplete="address-level1" className="field mt-1 w-full" value={address.provinceCode} onChange={e => setAddress(a => ({ ...a, provinceCode: e.target.value }))} /></label>
-        <label className="block text-sm">Postal code<input required autoComplete="postal-code" className="field mt-1 w-full" value={address.zip} onChange={e => setAddress(a => ({ ...a, zip: e.target.value }))} /></label>
-      </div>
-      <button className="btn" type="submit" disabled={!live || rateBusy || lines.some(l => !l.v.available || l.qty > l.v.quantityAvailable)}>{rateBusy ? "Checking Shopify rates…" : "Calculate shipping"}</button>
-      <p role="alert" className="text-sm text-red-700">{rateError}</p>
-    </form>
-    {activeQuote ? <section aria-live="polite" className="mt-6 space-y-3 rounded-2xl border border-ink/10 p-5">
-      <h2>Shipping options from Shopify</h2>
-      {activeQuote.groups.map(group => { const options = group.deliveryOptions.filter(option => option.deliveryMethodType === "SHIPPING"); const selected = group.selectedDeliveryOption; return <div key={group.id} className="border-b border-ink/10 pb-3 last:border-0">
-        {options.length ? <><label className="block text-sm font-medium">{activeQuote.groups.length > 1 ? "Parcel group" : "Shipping method"}<select className="field mt-2 w-full" value={selected?.handle ?? ""} disabled={rateBusy} onChange={e => void chooseRate(group.id, e.target.value)}>{options.map(option => <option key={option.handle} value={option.handle}>{option.title} — {money(+option.estimatedCost.amount, option.estimatedCost.currencyCode)}</option>)}</select></label>
-          {selected?.description ? <p className="mt-2 text-sm text-ink/65">{selected.description}</p> : <p className="mt-2 text-sm text-ink/60">Shopify did not provide a delivery estimate for this option.</p>}</>
-          : <p className="text-sm text-ink/65">Shopify did not return a shipping rate for this parcel group. No fee is shown for it.</p>}
-      </div>; })}
-      {ratesComplete ? <><p className="flex justify-between"><span>Subtotal · Shopify</span><span>{money(+activeQuote.subtotal.amount, activeQuote.subtotal.currencyCode)}</span></p>
-        <p className="flex justify-between"><span>Shipping · Shopify</span><span>{money(activeQuote.groups.reduce((sum, group) => sum + +(group.selectedDeliveryOption?.estimatedCost.amount ?? 0), 0), activeQuote.groups[0].selectedDeliveryOption!.estimatedCost.currencyCode)}</span></p>
-        <p className="flex justify-between border-t border-ink/10 pt-3 text-lg font-semibold"><span>Total · Shopify</span><span>{money(+activeQuote.total.amount, activeQuote.total.currencyCode)}</span></p></>
-        : <p className="text-sm text-ink/65">Shipping and total are not shown because Shopify did not return a rate for every parcel group. Checkout will use Shopify's available options.</p>}
-      {activeQuote.warnings.map((warning, index) => <p key={index} className="text-sm text-ink/60">Shopify: {warning}</p>)}
-    </section> : <p className="mt-6 text-sm text-ink/65">Enter your delivery address to retrieve current rates from Shopify. Catalogue prices remain in the shop's USD currency; checkout and cart amounts follow Shopify's returned currency.</p>}
-    {!activeQuote ? <p className="mt-6 flex justify-between text-xl font-semibold"><span>Subtotal</span><span>{money(lines.reduce((n, l) => n + l.v.price * l.qty, 0), lines[0].p.currency)}</span></p> : !ratesComplete ? <p className="mt-6 flex justify-between text-xl font-semibold"><span>Subtotal · Shopify</span><span>{money(+activeQuote.subtotal.amount, activeQuote.subtotal.currencyCode)}</span></p> : null}
-    <button className="btn w-full" disabled={!live || busy || rateBusy || !activeQuote || lines.some(l => !l.v.available || l.qty > l.v.quantityAvailable)} onClick={pay}>{busy ? "Opening checkout…" : "Check out"}</button>
+      <div className="flex flex-col items-end gap-1"><input aria-label={`Quantity of ${p.title}`} type="number" min="1" max={v.quantityAvailable} value={qty} disabled={v.quantityAvailable < 1} onChange={e => setQty(id, Math.min(v.quantityAvailable, Math.max(1, Math.floor(+e.target.value) || 1)))} className="field w-20" /><span className="text-xs text-ink/60">{v.quantityAvailable} Shopify units</span></div></div>)}
+    <p className="mt-8 flex justify-between border-t border-ink/10 pt-5 text-xl font-semibold"><span>Subtotal</span><span>{money(lines.reduce((n, l) => n + l.v.price * l.qty, 0), lines[0].p.currency)}</span></p>
+    <p className="mt-3 text-sm text-ink/65">Delivery country: {country === "MY" ? "Malaysia" : country === "US" ? "United States" : "United Kingdom"}. Add your delivery address at Shopify checkout; Shopify will confirm the available shipping and final total there.</p>
+    <button className="btn mt-5 w-full" disabled={!live || busy || missing.length > 0 || lines.some(l => !l.v.available || l.qty > l.v.quantityAvailable)} onClick={pay}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
     {!live && <p className="mt-2">Connect Shopify to turn on checkout.</p>}<p role="alert" className="mt-2 text-red-700">{error}</p></div>;
 }
 

@@ -88,6 +88,22 @@ function checkPayload(payload: any, label: string) {
   return payload.cart;
 }
 
+/** Creates the Shopify checkout cart using the currently selected destination. */
+export async function createCheckoutCart(lines: { id: string; qty: number }[], country: Country): Promise<string> {
+  if (!live) throw new Error("Shopify is not connected, so checkout cannot start.");
+  const result: any = await gql(`mutation($input:CartInput!){cartCreate(input:$input){cart{id checkoutUrl buyerIdentity{countryCode} lines(first:250){nodes{quantity merchandise{... on ProductVariant{id}}}}}userErrors{message}warnings{message}}}`,
+    { input: { lines: lines.map(line => ({ merchandiseId: line.id, quantity: line.qty })), buyerIdentity: { countryCode: country } } });
+  const cart = checkPayload(result.cartCreate, "Checkout cart creation failed");
+  if (cart.buyerIdentity?.countryCode !== country) throw new Error("Shopify did not retain the selected delivery country on the cart.");
+  const returned = cart.lines.nodes.map((line: any) => ({ id: line.merchandise.id, quantity: line.quantity }));
+  if (returned.length !== lines.length || lines.some(line => !returned.some((item: any) => item.id === line.id && item.quantity === line.qty))) {
+    const warning = result.cartCreate.warnings.map((item: { message: string }) => item.message).find((message: string) => /sold out|unavailable|inventory/i.test(message));
+    throw new Error(warning ? `Shopify could not add the selected item: ${warning}` : "Shopify returned cart lines that do not match the selected variants and quantities.");
+  }
+  if (!cart.checkoutUrl) throw new Error("Shopify did not return a checkout link.");
+  return cart.checkoutUrl;
+}
+
 const CART_COST_FIELDS = `cost{subtotalAmount{amount currencyCode} totalAmount{amount currencyCode}}`;
 const DELIVERY_FIELDS = `id groupType deliveryOptions{handle title code description deliveryMethodType estimatedCost{amount currencyCode}} selectedDeliveryOption{handle title code description deliveryMethodType estimatedCost{amount currencyCode}}`;
 const CART_RATE_QUERY = `query($cartId:ID!){cart(id:$cartId){id checkoutUrl buyerIdentity{countryCode} ${CART_COST_FIELDS} lines(first:250){nodes{quantity merchandise{... on ProductVariant{id}} cost{amountPerQuantity{amount currencyCode} totalAmount{amount currencyCode}}}} ... DeliveryGroups @defer(label:"carrier-rates")}} fragment DeliveryGroups on Cart{deliveryGroups(first:20,withCarrierRates:true){nodes{${DELIVERY_FIELDS}}}}`;
