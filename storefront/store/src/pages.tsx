@@ -46,10 +46,10 @@ export function Home() {
           <span className="relative max-w-[12ch] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">{c.name}</span>
         </Link>;
       })}</div></section>
+    {row("New arrivals", homeCollections["new-arrivals"] ?? [])}
     {row("Trending now", homeCollections["trending-now"] ?? [])}
     {row("Best sellers", homeCollections["best-sellers"] ?? [])}
     <aside className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-8 text-white" style={{ backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.28)), url("/travel-callout-luggage.jpg")', backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}><p className="font-display text-2xl font-semibold">Planning a trip? See travel accessories.</p><Link className="btn" to="/category/travel-lifestyle">Shop travel</Link></aside>
-    {row("New arrivals", homeCollections["new-arrivals"] ?? [])}
   </>;
 }
 
