@@ -1,5 +1,5 @@
 import { Heart, Menu, Search, ShoppingBag, X, Package } from "lucide-react";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BRAND, CATEGORIES, SHIPPING_ESTIMATES } from "./config";
 import { money, useStore } from "./store";
@@ -58,7 +58,60 @@ export function Header() {
     </nav>
   </header>;
 }
-export const Footer = () => <footer className="mt-20 bg-ink text-white"><div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-6 p-8">
-  <div><p className="font-display text-xl">{BRAND}</p><p className="text-white/70">Operated from Malaysia — connected to the world.</p></div>
-  <nav aria-label="Information" className="flex flex-wrap gap-4">{["about", "contact", "shipping", "returns", "privacy", "terms"].map(s => <Link key={s} to={`/${s}`} className="capitalize underline-offset-4 hover:underline">{s}</Link>)}</nav>
-</div></footer>;
+export const Footer = () => {
+  const [newsletterStatus, setNewsletterStatus] = useState("");
+  async function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setNewsletterStatus("Submitting…");
+    const email = String(new FormData(event.currentTarget).get("email") ?? "");
+    try {
+      const response = await fetch("/api/newsletter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Subscription could not be completed.");
+      setNewsletterStatus("You’re subscribed. Thank you!"); event.currentTarget.reset();
+    } catch (error) { setNewsletterStatus(error instanceof Error ? error.message : "Subscription could not be completed."); }
+  }
+  return <footer className="mt-20 border-t border-[#292823]/5 bg-[#EEEEEC] text-[#292823]">
+  <div className="mx-auto max-w-6xl px-6 pb-8 pt-12 md:px-10 md:pt-16">
+    <div className="grid gap-10 border-b border-[#292823]/8 pb-10 md:grid-cols-[1.2fr_2fr] md:gap-16 md:pb-12">
+      <div className="max-w-sm">
+        <Link to="/" className="font-display text-2xl font-semibold tracking-tight">MARLOW &amp; PIER</Link>
+        <p className="mt-4 text-sm leading-6 text-[#292823]/70">Elevate your everyday living. Discover thoughtfully selected essentials for life on the move.</p>
+      </div>
+      <nav aria-label="Shop" className="grid grid-cols-2 gap-x-8 gap-y-8 sm:grid-cols-3">
+        <div><h2 className="mb-4 font-display text-base font-medium">Shop</h2><ul className="space-y-2.5 text-sm text-[#292823]/70">
+          <li><Link className="hover:text-[#292823]" to="/shop">All Products</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/#new-arrivals">New Arrivals</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/#trending-now">Trending Now</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/category/electronics-gadgets">Electronics &amp; Gadgets</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/category/home-living">Home &amp; Living</Link></li>
+        </ul></div>
+        <div><h2 className="mb-4 font-display text-base font-medium">Customer care</h2><ul className="space-y-2.5 text-sm text-[#292823]/70">
+          <li><Link className="hover:text-[#292823]" to="/contact">Contact Us</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/shipping">Shipping Policy</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/returns">Returns &amp; Refunds</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/track-order">Track Order</Link></li>
+        </ul></div>
+        <div><h2 className="mb-4 font-display text-base font-medium">Information</h2><ul className="space-y-2.5 text-sm text-[#292823]/70">
+          <li><Link className="hover:text-[#292823]" to="/about">About Us</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/privacy">Privacy Policy</Link></li>
+          <li><Link className="hover:text-[#292823]" to="/terms">Terms of Service</Link></li>
+        </ul></div>
+      </nav>
+    </div>
+    <div className="grid gap-4 border-b border-[#292823]/8 py-8 md:grid-cols-[1fr_auto] md:items-end md:gap-8">
+      <div><h2 className="mb-2 font-display text-xl font-medium">Stay in the know.</h2><p className="text-sm text-[#292823]/70">Discover new finds, everyday essentials and updates from Marlow &amp; Pier.</p></div>
+      <form onSubmit={subscribe} className="flex w-full max-w-md border-b border-[#292823]/20">
+        <label className="sr-only" htmlFor="footer-newsletter-email">Email address</label>
+        <input id="footer-newsletter-email" name="email" type="email" autoComplete="email" required placeholder="Email address" className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-[#292823]/45" />
+        <button type="submit" aria-label="Subscribe to newsletter" className="px-2 text-lg transition hover:translate-x-1">→</button>
+      </form>
+      <p className="text-xs text-[#292823]/60 md:col-start-2 md:-mt-3">No spam. Just things worth discovering.</p>
+      <p role="status" aria-live="polite" className="text-sm md:col-start-2">{newsletterStatus}</p>
+    </div>
+    <div className="flex flex-col gap-3 pt-5 text-xs text-[#292823]/60 sm:flex-row sm:items-center sm:justify-between">
+      <p>Copyright © 2026 Marlow &amp; Pier.</p>
+      <div className="flex gap-5"><Link className="hover:text-[#292823]" to="/privacy">Privacy Policy</Link><Link className="hover:text-[#292823]" to="/terms">Terms of Service</Link></div>
+    </div>
+  </div>
+</footer>;
+};

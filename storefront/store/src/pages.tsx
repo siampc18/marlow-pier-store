@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BRAND, CATEGORIES, EMAIL, WHATSAPP } from "./config";
 import { money, useStore } from "./store";
-import { checkoutUrl, live, type Product } from "./shopify";
+import { checkoutUrl, live, loadCollection, type Product } from "./shopify";
 import { Grid, Photo, ShippingEstimate } from "./ui";
 
 const useTitle = (t: string) => useEffect(() => { document.title = `${t} | ${BRAND}`; }, [t]);
@@ -19,13 +19,22 @@ const CATEGORY_IMAGES: Record<string, string> = {
 };
 
 export function Home() {
-  const { products } = useStore(); useTitle("Home");
-  const newest = [...products].sort((a, b) => b.created.localeCompare(a.created));
-  const row = (title: string, items: Product[]) => <section className="mt-16"><h2>{title}</h2><Grid items={items.slice(0, 4)} count={4} /></section>;
+  const { country } = useStore(); useTitle("Home");
+  const [homeCollections, setHomeCollections] = useState<Record<string, Product[]>>({});
+  useEffect(() => {
+    let current = true;
+    const handles = ["new-arrivals", "trending-now", "best-sellers"];
+    Promise.all(handles.map(async handle => {
+      try { return [handle, await loadCollection(handle, country)] as const; }
+      catch (error) { console.error(`Could not load homepage collection ${handle}.`, error); return [handle, []] as const; }
+    })).then(entries => { if (current) setHomeCollections(Object.fromEntries(entries)); });
+    return () => { current = false; };
+  }, [country]);
+  const row = (title: string, items: Product[]) => <section id={title.toLowerCase().replaceAll(" ", "-")} className="mt-16 scroll-mt-28"><h2>{title}</h2><Grid items={items.slice(0, 4)} count={4} /></section>;
   return <>
     <section className="home-hero rounded-3xl px-6 py-16 text-white md:px-14 md:py-24" style={{ backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.30)), url("/hero-top-view-cyber-monday-package.jpg")', backgroundSize: "cover" }}>
       <h1 className="max-w-2xl !text-5xl md:!text-7xl">Elevate your everyday living.</h1>
-      <p className="my-6 max-w-lg text-lg text-white/85">Gadgets, home, kitchen, travel and more, shipped to the US and UK.</p>
+      <p className="my-6 max-w-lg text-lg text-white/85">Gadgets, home, kitchen, travel and more, shipped to the US,UK and Malaysia</p>
       <Link to="/shop" className="btn !bg-sun !text-ink">Shop all products</Link>
     </section>
     <section className="mt-16"><h2>Shop by category</h2><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -37,13 +46,10 @@ export function Home() {
           <span className="relative max-w-[12ch] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">{c.name}</span>
         </Link>;
       })}</div></section>
-    {row("Trending now", products.filter(p => p.tags.includes("trending")))}
-    {row("Best sellers", products.filter(p => p.tags.includes("best-seller")))}
+    {row("Trending now", homeCollections["trending-now"] ?? [])}
+    {row("Best sellers", homeCollections["best-sellers"] ?? [])}
     <aside className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-8 text-white" style={{ backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.28)), url("/travel-callout-luggage.jpg")', backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}><p className="font-display text-2xl font-semibold">Planning a trip? See travel accessories.</p><Link className="btn" to="/category/travel-lifestyle">Shop travel</Link></aside>
-    {row("New arrivals", newest)}
-    <section className="mt-16"><h2>Customer testimonials (sample content)</h2><div className="grid gap-4 md:grid-cols-3">
-      {["Sample: a comment about ordering would appear here.", "Sample: a comment about delivery would appear here.", "Sample: a comment about a product would appear here."].map(t => <blockquote key={t} className="rounded-xl bg-white p-5">{t}</blockquote>)}</div></section>
-    <section className="mt-16"><h2>Get news by email</h2><p>Sign-up is not connected yet. See the README to add Shopify Forms or an email service.</p></section>
+    {row("New arrivals", homeCollections["new-arrivals"] ?? [])}
   </>;
 }
 
@@ -126,24 +132,63 @@ export function Cart() {
     {!live && <p className="mt-2">Connect Shopify to turn on checkout.</p>}<p role="alert" className="mt-2 text-red-700">{error}</p></div>;
 }
 
-const INFO: Record<string, [string, string[]]> = {
-  about: ["What We Do", ["Marlow & Pier is a Malaysia-based online store serving customers in the US, UK, and beyond. We offer a curated range of lifestyle products, everyday essentials, and unique finds through our network of global suppliers.", "Marlow & Pier was founded with a simple vision: to make online shopping convenient, accessible, and enjoyable. We're committed to bringing customers a diverse selection of products, great value, and a smooth shopping experience."]],
-  contact: ["Contact us", [`Email us at ${EMAIL}.`, `WhatsApp us at ${WHATSAPP}.`]],
-  shipping: ["Shipping policy", ["Draft. Orders ship from suppliers, mainly in China. Items may arrive in separate parcels.", "[Add processing time, delivery estimates for US and UK, charges, and who pays import duties and taxes.]"]],
-  returns: ["Returns and refunds", ["Draft. [Add return window, condition requirements, return address, who pays return postage and refund timing.]", "Your statutory consumer rights are not affected. UK online shoppers generally have 14 days to cancel after delivery."]],
-  privacy: ["Privacy policy", ["Draft. This site saves your cart, wishlist, country and recently viewed items in your browser. Shopify processes checkout and payment data.", "[Add controller details, data collected, processors, retention and your UK GDPR and US state rights wording.]"]],
-  terms: ["Terms and conditions", ["Draft. [Add seller identity, ordering, pricing, delivery, liability and governing law terms. Have them reviewed.]"]],
+type InfoSection = { heading: string; paragraphs: string[]; bullets?: string[] };
+type InfoPage = { title: string; intro: string; sections: InfoSection[] };
+const INFO: Record<string, InfoPage> = {
+  about: { title: "About Marlow & Pier", intro: "Elevate Your Everyday Living.", sections: [
+    { heading: "Thoughtful essentials for everyday life", paragraphs: ["Marlow & Pier is a modern online destination for practical, considered finds. We bring together useful pieces for home, technology, travel and daily life, chosen to make routines feel a little simpler and more personal."] },
+    { heading: "A considered range", paragraphs: ["Explore Electronics & Gadgets, Home & Living, Fashion & Accessories, Beauty & Personal Care, Sports & Outdoor, Kitchen & Dining, Travel & Lifestyle, and Pet Accessories. Product details, availability and delivery options are shown on each listing and at checkout."] },
+    { heading: "Shopping with us", paragraphs: ["Our custom storefront is powered by Shopify for product, cart and checkout services. We aim to make browsing clear and convenient, with order and delivery updates sent to the email address used at checkout."] },
+  ] },
+  contact: { title: "Contact Us", intro: "Our customer care team can help with an order, delivery, return or product question.", sections: [
+    { heading: "Email", paragraphs: [`Write to ${EMAIL}. Include your order number when asking about an existing purchase.`] },
+    { heading: "WhatsApp", paragraphs: [`Message ${WHATSAPP}. Please do not send payment card details or account passwords.`] },
+  ] },
+  shipping: { title: "Shipping Policy", intro: "We currently offer shipping to Malaysia, the United States and the United Kingdom. Shipping services and availability depend on the product and destination address.", sections: [
+    { heading: "Shipping charges", paragraphs: ["Shipping charges vary by destination, delivery location, product and available shipping method. The shipping methods and final charge available for your order are displayed at Shopify checkout before you place the order."] },
+    { heading: "Order processing and delivery", paragraphs: ["Processing begins after an order is submitted and payment is confirmed. Processing and delivery estimates vary by supplier, destination, shipping method and customs processing. Any estimate shown at checkout or in an order message is the estimate for that order; it is not a guarantee of arrival on a particular date. If we cannot ship within a time we gave you, we will contact you and provide the choices required by applicable law.", "Orders containing items from different suppliers may arrive in separate parcels. Delays can occur because of supplier processing, carrier operations, customs, weather or other circumstances outside our control. If a delay affects your order, contact us and we will help check its status."] },
+    { heading: "Tracking", paragraphs: ["When a shipment has been dispatched and tracking is available, we send the tracking link to the email address on the order. Tracking may take time to show its first scan. For help, visit our Track Order page or contact us with your order number."] },
+    { heading: "Addresses and delivery attempts", paragraphs: ["Please check the delivery address and contact details carefully before paying. Contact us promptly if you notice an error. Changes may not be possible after an order has been sent to a supplier or dispatched.", "If delivery fails or a parcel is returned as undeliverable, contact us. Any reshipment, storage or return costs depend on the carrier, the reason for failure and applicable consumer law; we will explain the available options before charging an additional amount."] },
+    { heading: "Customs, duties and taxes", paragraphs: ["Import duties, VAT, sales taxes or other customs charges may apply depending on the destination and the order. Checkout displays the charges Shopify can calculate from the store's current configuration. Unless checkout expressly identifies an import charge as collected or prepaid, additional customs charges may be collected from you by the carrier or customs authority on delivery. We do not represent that duties or taxes are prepaid."] },
+  ] },
+  returns: { title: "Return & Refund Policy", intro: "If something is wrong with an order, or you want to ask about a return, contact us before sending anything back.", sections: [
+    { heading: "Requesting a return", paragraphs: [`Email ${EMAIL} with your order number, the item and the reason for your request. For a damaged, defective or incorrect item, describe the issue and include clear photos if you can. We will review the request and provide return or next-step instructions. Please wait for those instructions before mailing an item.`] },
+    { heading: "Eligibility and condition", paragraphs: ["Change-of-mind returns are considered where the product and the law allow them. Items should be returned with their included parts and packaging, and in a condition consistent with checking the product. Some products may be excluded from change-of-mind cancellation by law, for example certain personalised, perishable or sealed hygiene products once unsealed; any applicable exclusion will be assessed for the specific item and does not remove rights for faulty or misdescribed goods.", "If an item arrives damaged, defective, incorrect or incomplete, contact us as soon as reasonably possible. We will investigate with the relevant supplier or carrier and offer the remedy required by applicable law. Do not discard the product or packaging while the issue is being reviewed."] },
+    { heading: "Cancellation and return postage", paragraphs: ["For UK distance orders, consumers generally have 14 days after receiving the goods to notify the seller that they are cancelling, subject to legal exceptions. A further 14 days is generally allowed to send the goods back. Where the law permits the customer to pay return postage, that responsibility must be disclosed before purchase; we will confirm the return address and instructions when a request is approved.", "For customers in Malaysia and the United States, and for all customers with faulty, incorrect or misdescribed goods, applicable statutory rights and remedies apply. This policy does not limit rights that cannot lawfully be excluded. Who pays return shipping depends on the reason for return and the applicable law; we will confirm this with the return instructions."] },
+    { heading: "Orders that have shipped", paragraphs: ["If your order has not dispatched, contact us promptly and we will check whether cancellation is still possible. If it has dispatched, you may need to receive the parcel and follow the return instructions. This does not affect any cancellation or remedy right that applies by law."] },
+    { heading: "Refunds", paragraphs: ["Once a return or cancellation is approved, refunds are made to the original payment method unless the law requires otherwise or you agree to another method. We may wait until the goods are received or you provide evidence of sending them back where the law allows. Shopify and the payment provider then process the refund; the time it takes to appear can depend on the provider and bank.", "For a UK statutory cancellation of goods, the refund is generally due within 14 days after we receive the returned goods or you provide evidence of sending them back, whichever happens first. The refund includes the cost of standard delivery; any extra cost for a more expensive delivery option does not have to be refunded. Applicable exceptions and consumer rights still apply."] },
+    { heading: "Need help?", paragraphs: [`Contact ${EMAIL} with your order number. We will explain the next step and any return costs before you send the parcel.`] },
+  ] },
+  privacy: { title: "Privacy Policy", intro: "This notice explains how Marlow & Pier handles personal information when you browse the storefront, place an order or contact us.", sections: [
+    { heading: "Information we handle", paragraphs: ["Depending on how you use the store, information may include your name, email address, phone number, delivery and billing address, order and product details, messages to customer support, and information needed to process a payment. Payment card details are handled by Shopify and its payment providers; the storefront does not receive your full card number.", "The React storefront stores your cart, wishlist, selected shipping country and recently viewed products in browser local storage so those preferences can persist on your device. Product browsing requests are sent to Shopify's Storefront API."] },
+    { heading: "How information is used and shared", paragraphs: ["We use information to operate the storefront, take and fulfil orders, communicate about delivery and support, prevent misuse, and meet legal and accounting obligations. Shopify provides the ecommerce, checkout and order services. Information relevant to fulfilment may be shared with suppliers, carriers, payment providers and service providers involved in an order or support request, as needed for those purposes.", "Shopify and its providers may process information in other countries. The protections and transfer arrangements applicable to a particular service depend on Shopify's and that provider's current terms and configuration. We do not sell customer information through this storefront. Marketing messages are sent only where the required consent or other lawful basis exists; you can unsubscribe using the message link or contact us."] },
+    { heading: "Cookies, local storage and measurement", paragraphs: ["The storefront uses browser local storage for the preferences listed above. Shopify may use cookies or similar technologies to provide checkout and related services. The current React source does not include a separate analytics or advertising integration. If additional analytics, advertising or Shopify apps are enabled, this notice and any required consent controls should be updated to identify them and explain available choices."] },
+    { heading: "Retention and protection", paragraphs: ["Information is kept for the time needed to provide the requested service, handle orders and disputes, and meet applicable record-keeping obligations. Exact retention periods depend on the record and legal requirements. We use Shopify and service providers to process store information, but no website or transmission method can be guaranteed completely secure."] },
+    { heading: "Your choices and requests", paragraphs: ["Depending on the law that applies, you may be able to ask for access to or correction of information, request deletion or restriction, object to certain processing, request a portable copy, or withdraw marketing consent. Malaysian PDPA rights, UK GDPR rights and US state privacy rights differ and may have legal exceptions. Contact us at the address below; we may need to verify your identity before responding. You may also have the right to complain to the relevant privacy regulator."] },
+    { heading: "Contact and updates", paragraphs: [`For privacy requests, email ${EMAIL}. This notice may be updated when our services or data practices change.`] },
+  ] },
+  terms: { title: "Terms of Service", intro: "These terms cover use of the Marlow & Pier storefront and purchases made through its Shopify checkout. Mandatory consumer protections continue to apply.", sections: [
+    { heading: "Using the storefront", paragraphs: ["Use the website lawfully, provide accurate information and keep any order or account credentials secure. Do not interfere with the site, attempt unauthorised access or misuse its content or services."] },
+    { heading: "Products, availability and prices", paragraphs: ["We aim to show product information, images, options, availability and prices clearly. Product colours or appearance may vary by screen. Availability and prices can change before an order is accepted. The currency shown depends on the storefront and Shopify checkout configuration.", "Shipping charges and any taxes shown by Shopify are displayed at checkout before purchase. Import charges may remain payable separately unless checkout expressly states they are collected or prepaid."] },
+    { heading: "Orders and payment", paragraphs: ["Submitting checkout details is an order request. Shopify checkout displays available payment methods and confirms order status. We may contact you if information is incomplete, a product becomes unavailable, or a material pricing or listing error needs to be resolved. If an order cannot be fulfilled and is cancelled, any payment taken for the affected goods will be refunded as required by law."] },
+    { heading: "Shipping, returns and consumer rights", paragraphs: ["Shipping destinations, charges, estimates, tracking and customs information are described in our Shipping Policy. Returns, cancellations and refunds are described in our Return & Refund Policy. Those pages form part of these terms. Nothing here limits rights or remedies that cannot lawfully be excluded in Malaysia, the United States, the United Kingdom or another applicable jurisdiction."] },
+    { heading: "Promotions and third-party services", paragraphs: ["Promotions are subject to the terms shown with the offer, including any stated dates, product eligibility or limits. Shopify, payment providers, suppliers, carriers and other external services may have their own terms and privacy practices. We are not responsible for the content of external websites, and linking to them does not mean we endorse them."] },
+    { heading: "Content and intellectual property", paragraphs: ["Store text, branding, design and other content belong to Marlow & Pier or their respective rights holders. You may use the site for personal shopping and may not copy, republish or commercially exploit its content without permission, except where the law allows."] },
+    { heading: "Liability and changes", paragraphs: ["To the extent permitted by law, we are not responsible for loss caused by circumstances outside our reasonable control. Nothing excludes liability that cannot legally be excluded, including applicable consumer remedies or liability for fraud or personal injury caused by negligence. We may update these terms by publishing a revised version; changes do not remove rights attached to an earlier order.", `For questions about these terms, email ${EMAIL}.`] },
+  ] },
 };
 export function Info({ page }: { page: string }) {
-  const [title, text] = INFO[page]; useTitle(title);
-  return <div className="max-w-2xl space-y-4"><h1>{title}</h1>{page === "contact" ? <>
-    <p>Email us at <a className="underline underline-offset-4" href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
-    <p>WhatsApp us at <a className="underline underline-offset-4" href={`https://wa.me/${WHATSAPP.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{WHATSAPP}</a>.</p>
-  </> : page === "about" ? <>
-    <p>{text[0]}</p>
-    <h2 className="inline-block rounded-lg bg-sun px-3 py-1 !font-extrabold">Our Story</h2>
-    <p>{text[1]}</p>
-  </> : text.map(t => <p key={t}>{t}</p>)}</div>;
+  const data = INFO[page]; useTitle(data.title);
+  if (page === "contact") return <article className="max-w-2xl space-y-6"><h1>{data.title}</h1><p className="text-lg text-ink/70">{data.intro}</p>{data.sections.map(section => <section key={section.heading}><h2 className="mt-8">{section.heading}</h2><p>{section.paragraphs[0]}</p></section>)}</article>;
+  return <article className="max-w-3xl"><h1>{data.title}</h1><p className="my-5 text-lg leading-8 text-ink/70">{data.intro}</p><div className="space-y-8">{data.sections.map(section => <section key={section.heading} className="space-y-3"><h2>{section.heading}</h2>{section.paragraphs.map(text => <p key={text} className="leading-7 text-ink/80">{text}</p>)}{section.bullets && <ul className="list-disc space-y-2 pl-6 text-ink/80">{section.bullets.map(item => <li key={item}>{item}</li>)}</ul>}</section>)}</div>{page === "privacy" && <p className="mt-10 border-t border-ink/10 pt-5 text-sm text-ink/60">Last updated: 29 December 2026</p>}</article>;
+}
+export function TrackOrder() {
+  useTitle("Track Your Order");
+  return <article className="mx-auto max-w-3xl"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-sea">Order support</p><h1 className="mt-3">Track Your Order</h1><p className="my-5 max-w-2xl text-lg leading-8 text-ink/70">Tracking details become available once your order has been processed and dispatched. If tracking is available, Shopify or the carrier sends the tracking link in your shipping confirmation email.</p>
+    <section className="rounded-2xl border border-ink/10 bg-white p-6 sm:p-8"><h2>Track through your shipping email</h2><p className="leading-7 text-ink/75">Open the tracking link in your shipping confirmation email to follow the latest carrier scans and delivery updates. Orders containing items from different suppliers may arrive in separate parcels, with separate dispatch emails and tracking links.</p></section>
+    <section className="mt-8 rounded-2xl border border-ink/10 bg-white p-6 sm:p-8"><h2>Need Help Tracking Your Order?</h2><p className="leading-7 text-ink/75">Your tracking link is included in your shipping confirmation email. You can use it to follow your parcel directly through the shipping carrier without creating an account.</p><p className="mt-4 leading-7 text-ink/75">If you haven't received your shipping confirmation email, please check your spam or junk folder. If you still need assistance, contact our support team and provide your order number.</p><Link className="btn mt-6" to="/contact">Contact Us</Link></section>
+    <Link className="mt-8 inline-block underline underline-offset-4" to="/shipping">Read the Shipping Policy</Link>
+  </article>;
 }
 export const NotFound = () => <><h1>Page not found</h1><Link to="/shop" className="btn mt-6">Browse products</Link></>;
 export const INFO_PAGES = Object.keys(INFO);
