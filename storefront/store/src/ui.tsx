@@ -63,8 +63,12 @@ export const Footer = () => {
     const email = String(new FormData(event.currentTarget).get("email") ?? "");
     try {
       const response = await fetch("/api/newsletter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
-      const result = await response.json();
+      const contentType = response.headers.get("content-type") || "";
+      const result = contentType.includes("application/json")
+        ? await response.json().catch(() => ({}))
+        : {};
       if (!response.ok) throw new Error(result.error || "Subscription could not be completed.");
+      if (result.ok !== true) throw new Error("Newsletter signup is not configured yet.");
       setNewsletterStatus("You’re subscribed. Thank you!"); event.currentTarget.reset();
     } catch (error) { setNewsletterStatus(error instanceof Error ? error.message : "Subscription could not be completed."); }
   }
