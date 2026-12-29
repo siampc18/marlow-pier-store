@@ -7,22 +7,39 @@ import { Grid, Photo, ShippingEstimate } from "./ui";
 
 const useTitle = (t: string) => useEffect(() => { document.title = `${t} | ${BRAND}`; }, [t]);
 const price = (p: Product) => Math.min(...p.variants.map(v => v.price));
+const CATEGORY_IMAGES: Record<string, string> = {
+  "electronics-gadgets": "/category-electronics-gadgets.jpg",
+  "home-living": "/category-home-living.jpg",
+  "fashion-accessories": "/category-fashion-accessories.jpg",
+  "beauty-personal-care": "/category-beauty-personal-care.webp",
+  "sports-outdoor": "/category-sports-outdoor.jpg",
+  "kitchen-dining": "/category-kitchen-dining.jpg",
+  "travel-lifestyle": "/category-travel-lifestyle.jpg",
+  "pet-accessories": "/category-pet-accessories.jpg",
+};
 
 export function Home() {
   const { products } = useStore(); useTitle("Home");
   const newest = [...products].sort((a, b) => b.created.localeCompare(a.created));
   const row = (title: string, items: Product[]) => <section className="mt-16"><h2>{title}</h2><Grid items={items.slice(0, 4)} count={4} /></section>;
   return <>
-    <section className="rounded-3xl bg-sea px-6 py-16 text-white md:px-14 md:py-24">
+    <section className="home-hero rounded-3xl px-6 py-16 text-white md:px-14 md:py-24" style={{ backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.30)), url("/hero-top-view-cyber-monday-package.jpg")', backgroundSize: "cover" }}>
       <h1 className="max-w-2xl !text-5xl md:!text-7xl">Elevate your everyday living.</h1>
       <p className="my-6 max-w-lg text-lg text-white/85">Gadgets, home, kitchen, travel and more, shipped to the US and UK.</p>
       <Link to="/shop" className="btn !bg-sun !text-ink">Shop all products</Link>
     </section>
     <section className="mt-16"><h2>Shop by category</h2><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {CATEGORIES.map(c => <Link key={c.slug} to={`/category/${c.slug}`} className="flex h-32 items-end rounded-xl p-4 font-display text-lg font-semibold transition hover:-translate-y-1" style={{ background: `hsl(${c.hue} 40% 86%)` }}>{c.name}</Link>)}</div></section>
-    {row("Best sellers", products.filter(p => p.tags.includes("best-seller")))}
+      {CATEGORIES.map(c => {
+        const image = CATEGORY_IMAGES[c.slug];
+        return <Link key={c.slug} to={`/category/${c.slug}`} className="group relative isolate flex h-32 items-end overflow-hidden rounded-xl p-4 font-display text-base font-semibold text-white transition hover:-translate-y-1 sm:text-lg">
+          <img src={image} alt="" loading="lazy" className="absolute inset-0 -z-10 h-full w-full object-cover object-center" />
+          <span className="absolute inset-0 -z-10 bg-gradient-to-r from-black/30 via-black/25 to-black/20" />
+          <span className="relative max-w-[12ch] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">{c.name}</span>
+        </Link>;
+      })}</div></section>
     {row("Trending now", products.filter(p => p.tags.includes("trending")))}
-    <aside className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-sun p-8"><p className="font-display text-2xl font-semibold">Planning a trip? See travel accessories.</p><Link className="btn" to="/category/travel-lifestyle">Shop travel</Link></aside>
+    {row("Best sellers", products.filter(p => p.tags.includes("best-seller")))}
+    <aside className="mt-16 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-8 text-white" style={{ backgroundImage: 'linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.28)), url("/travel-callout-luggage.jpg")', backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}><p className="font-display text-2xl font-semibold">Planning a trip? See travel accessories.</p><Link className="btn" to="/category/travel-lifestyle">Shop travel</Link></aside>
     {row("New arrivals", newest)}
     <section className="mt-16"><h2>Customer testimonials (sample content)</h2><div className="grid gap-4 md:grid-cols-3">
       {["Sample: a comment about ordering would appear here.", "Sample: a comment about delivery would appear here.", "Sample: a comment about a product would appear here."].map(t => <blockquote key={t} className="rounded-xl bg-white p-5">{t}</blockquote>)}</div></section>
