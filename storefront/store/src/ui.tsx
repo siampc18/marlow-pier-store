@@ -69,7 +69,8 @@ export const Footer = () => {
         : {};
       if (!response.ok) throw new Error(result.error || "Subscription could not be completed.");
       if (result.ok !== true) throw new Error("Newsletter signup is not configured yet.");
-      setNewsletterStatus("You’re subscribed. Thank you!"); event.currentTarget.reset();
+      setNewsletterStatus(result.alreadySubscribed ? "This email is already subscribed." : "You're subscribed. Thank you!");
+      if (!result.alreadySubscribed) event.currentTarget.reset();
     } catch (error) { setNewsletterStatus(error instanceof Error ? error.message : "Subscription could not be completed."); }
   }
   return <footer className="mt-20 border-t border-[#292823]/5 bg-[#EEEEEC] text-[#292823]">

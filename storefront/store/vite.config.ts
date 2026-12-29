@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const newsletterEnv = {
     SHOPIFY_ADMIN_API_ACCESS_TOKEN: env.SHOPIFY_ADMIN_API_ACCESS_TOKEN,
-    SHOPIFY_SHOP_DOMAIN: env.SHOPIFY_SHOP_DOMAIN,
+    SHOPIFY_SHOP_DOMAIN: env.SHOPIFY_SHOP_DOMAIN || env.VITE_SHOPIFY_DOMAIN,
   };
 
   return {
