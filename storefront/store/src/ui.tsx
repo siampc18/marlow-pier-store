@@ -1,7 +1,7 @@
 import { Heart, Menu, Search, ShoppingBag, X, Package } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BRAND, CATEGORIES, SHIPPING_ESTIMATES } from "./config";
+import { BRAND, CATEGORIES } from "./config";
 import { money, useStore } from "./store";
 import { live, type Country, type Product } from "./shopify";
 
@@ -17,7 +17,7 @@ export function Card({ p }: { p: Product }) {
     <Link to={`/products/${p.handle}`}><div className="transition group-hover:opacity-85"><Photo p={p} /></div>
       <h3 className="mt-3 font-medium">{p.title}</h3>
       <p>{money(v.price, p.currency)} {v.was && v.was > v.price && <s className="text-ink/50">{money(v.was, p.currency)}</s>}</p>
-      <p className="text-sm text-ink/60">{p.variants.some(x => x.available) ? `${v.quantityAvailable} available · ${v.title}` : "Sold out"}{!live && ", sample item"}</p></Link>
+      <p className="text-sm text-ink/60">{v.quantityAvailable > 0 ? `${v.quantityAvailable} Shopify units · ${v.title}` : "Sold out"}{!live && ", sample item"}</p></Link>
     <button aria-label={`Save ${p.title}`} aria-pressed={saved} className="absolute right-2 top-2 rounded-full bg-white p-2"
       onClick={() => setWish(w => saved ? w.filter(h => h !== p.handle) : [...w, p.handle])}><Heart size={18} className={saved ? "fill-sea text-sea" : ""} /></button>
   </article>;
@@ -32,10 +32,8 @@ export const Grid = ({ items, count = 8 }: { items: Product[]; count?: number })
 </div>;
 
 export function ShippingEstimate({ country }: { country: Country }) {
-  const estimate = SHIPPING_ESTIMATES[country as keyof typeof SHIPPING_ESTIMATES];
-  return estimate
-    ? <><p className="my-3 flex justify-between gap-4"><span>{estimate.name} · {estimate.delivery}</span><span>{money(estimate.amount, estimate.currency)}</span></p><p className="my-3 text-sm text-ink/60">Taxes are calculated at Shopify checkout.</p></>
-    : <p className="my-3">Shipping and any taxes are calculated at Shopify checkout.</p>;
+  const destination = country === "MY" ? "Malaysia" : country === "US" ? "the United States" : "the United Kingdom";
+  return <p className="my-3 text-sm text-ink/65">Shipping methods and charges for {destination} are calculated by Shopify after you enter a delivery address in your cart. The final amount and checkout currency are confirmed by Shopify.</p>;
 }
 
 export function Header() {
